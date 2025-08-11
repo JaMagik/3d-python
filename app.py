@@ -26,20 +26,181 @@ requested feature set but lays down the basic framework upon which further
 functionality can be added (e.g. prefabs, realistic materials, roofing etc.).
 """
 
-from flask import Flask, render_template, request, jsonify
+from flask import Flask, render_template, request, jsonify, send_file
 import json
 import io
+import os
 from datetime import datetime
+from werkzeug.utils import secure_filename
+import uuid
 
+# Katalog do przechowywania zapisanych projektów
+PROJECTS_DIR = "saved_projects"
+UPLOAD_FOLDER = 'uploads'
+ALLOWED_EXTENSIONS = {'json'}
+
+def allowed_file(filename):
+    return '.' in filename and filename.rsplit('.', 1)[1].lower() in ALLOWED_EXTENSIONS
 
 def create_app() -> Flask:
     """Factory method to create the Flask application."""
     app = Flask(__name__, static_folder="static", template_folder="templates")
+    
+    # Konfiguracja dla przesyłania plików
+    app.config['UPLOAD_FOLDER'] = UPLOAD_FOLDER
+    app.config['MAX_CONTENT_LENGTH'] = 16 * 1024 * 1024  # Max 16MB
+    
+    # Tworzenie katalogów jeśli nie istnieją
+    os.makedirs(PROJECTS_DIR, exist_ok=True)
+    os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 
     @app.route("/")
     def index() -> str:
         """Render the main editor interface."""
         return render_template("index.html")
+
+    @app.route("/api/save_project", methods=["POST"])
+    def save_project():
+        """Save the current project to server with a unique ID."""
+        try:
+            data = request.get_json(force=True)
+            project_name = data.get('projectName', 'Untitled')
+            project_id = data.get('projectId') or str(uuid.uuid4())
+            
+            # Dodaj metadane
+            data['metadata'] = {
+                'projectId': project_id,
+                'projectName': project_name,
+                'createdAt': data.get('metadata', {}).get('createdAt', datetime.now().isoformat()),
+                'modifiedAt': datetime.now().isoformat(),
+                'version': '1.0'
+            }
+            
+            # Zapisz projekt
+            filename = f"{project_id}.json"
+            filepath = os.path.join(PROJECTS_DIR, filename)
+            
+            with open(filepath, 'w', encoding='utf-8') as f:
+                json.dump(data, f, indent=2, ensure_ascii=False)
+            
+            return jsonify({
+                'success': True,
+                'projectId': project_id,
+                'message': f'Projekt "{project_name}" został zapisany'
+            })
+            
+        except Exception as e:
+            return jsonify({'success': False, 'error': str(e)}), 500
+
+    @app.route("/api/load_project/<project_id>", methods=["GET"])
+    def load_project(project_id):
+        """Load a saved project by ID."""
+        try:
+            filename = f"{project_id}.json"
+            filepath = os.path.join(PROJECTS_DIR, secure_filename(filename))
+            
+            if not os.path.exists(filepath):
+                return jsonify({'success': False, 'error': 'Projekt nie został znaleziony'}), 404
+            
+            with open(filepath, 'r', encoding='utf-8') as f:
+                data = json.load(f)
+            
+            return jsonify({
+                'success': True,
+                'data': data
+            })
+            
+        except Exception as e:
+            return jsonify({'success': False, 'error': str(e)}), 500
+
+    @app.route("/api/list_projects", methods=["GET"])
+    def list_projects():
+        """List all saved projects."""
+        try:
+            projects = []
+            for filename in os.listdir(PROJECTS_DIR):
+                if filename.endswith('.json'):
+                    filepath = os.path.join(PROJECTS_DIR, filename)
+                    with open(filepath, 'r', encoding='utf-8') as f:
+                        data = json.load(f)
+                        metadata = data.get('metadata', {})
+                        projects.append({
+                            'projectId': metadata.get('projectId', filename.replace('.json', '')),
+                            'projectName': metadata.get('projectName', 'Untitled'),
+                            'createdAt': metadata.get('createdAt', ''),
+                            'modifiedAt': metadata.get('modifiedAt', ''),
+                            'area': data.get('totalArea', 0)
+                        })
+            
+            # Sortuj po dacie modyfikacji
+            projects.sort(key=lambda x: x['modifiedAt'], reverse=True)
+            
+            return jsonify({
+                'success': True,
+                'projects': projects
+            })
+            
+        except Exception as e:
+            return jsonify({'success': False, 'error': str(e)}), 500
+
+    @app.route("/api/delete_project/<project_id>", methods=["DELETE"])
+    def delete_project(project_id):
+        """Delete a saved project."""
+        try:
+            filename = f"{project_id}.json"
+            filepath = os.path.join(PROJECTS_DIR, secure_filename(filename))
+            
+            if os.path.exists(filepath):
+                os.remove(filepath)
+                return jsonify({'success': True, 'message': 'Projekt został usunięty'})
+            else:
+                return jsonify({'success': False, 'error': 'Projekt nie został znaleziony'}), 404
+                
+        except Exception as e:
+            return jsonify({'success': False, 'error': str(e)}), 500
+
+    @app.route("/api/import_project", methods=["POST"])
+    def import_project():
+        """Import a project from uploaded JSON file."""
+        try:
+            if 'file' not in request.files:
+                return jsonify({'success': False, 'error': 'Brak pliku'}), 400
+            
+            file = request.files['file']
+            if file.filename == '':
+                return jsonify({'success': False, 'error': 'Nie wybrano pliku'}), 400
+            
+            if file and allowed_file(file.filename):
+                # Wczytaj dane z pliku
+                file_content = file.read()
+                data = json.loads(file_content)
+                
+                # Nadaj nowe ID dla importowanego projektu
+                project_id = str(uuid.uuid4())
+                data['metadata'] = data.get('metadata', {})
+                data['metadata']['projectId'] = project_id
+                data['metadata']['importedAt'] = datetime.now().isoformat()
+                
+                # Zapisz jako nowy projekt
+                filename = f"{project_id}.json"
+                filepath = os.path.join(PROJECTS_DIR, filename)
+                
+                with open(filepath, 'w', encoding='utf-8') as f:
+                    json.dump(data, f, indent=2, ensure_ascii=False)
+                
+                return jsonify({
+                    'success': True,
+                    'projectId': project_id,
+                    'data': data,
+                    'message': 'Projekt został zaimportowany'
+                })
+            else:
+                return jsonify({'success': False, 'error': 'Nieprawidłowy format pliku'}), 400
+                
+        except json.JSONDecodeError:
+            return jsonify({'success': False, 'error': 'Nieprawidłowy format JSON'}), 400
+        except Exception as e:
+            return jsonify({'success': False, 'error': str(e)}), 500
 
     @app.route("/export", methods=["POST"])
     def export_plan():
@@ -55,11 +216,12 @@ def create_app() -> Flask:
             return jsonify({"error": "Invalid JSON payload"}), 400
 
         # Serialize the data to a prettified JSON string
-        json_data = json.dumps(data, indent=2)
+        json_data = json.dumps(data, indent=2, ensure_ascii=False)
 
         # Generate a filename with a timestamp
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-        filename = f"house_plan_{timestamp}.json"
+        project_name = data.get('metadata', {}).get('projectName', 'house_plan')
+        filename = f"{project_name}_{timestamp}.json"
 
         # Use an in‑memory bytes buffer to send the file
         buf = io.BytesIO()
@@ -82,10 +244,14 @@ def create_app() -> Flask:
         These values are consumed by the frontend to create Three.js materials.
         """
         materials = {
-            "default": {"color": 0xcccccc, "opacity": 1.0, "transparent": False},
-            "brick":   {"color": 0xb5523a, "opacity": 1.0, "transparent": False},
-            "wood":    {"color": 0x8b4513, "opacity": 1.0, "transparent": False},
-            "glass":   {"color": 0x99ccee, "opacity": 0.5, "transparent": True}
+            "default": {"color": 0xcccccc, "opacity": 1.0, "transparent": False, "name": "Tynk"},
+            "brick":   {"color": 0xb5523a, "opacity": 1.0, "transparent": False, "name": "Cegła"},
+            "wood":    {"color": 0x8b4513, "opacity": 1.0, "transparent": False, "name": "Drewno"},
+            "glass":   {"color": 0x99ccee, "opacity": 0.5, "transparent": True, "name": "Szkło"},
+            "concrete": {"color": 0x808080, "opacity": 1.0, "transparent": False, "name": "Beton"},
+            "stone":   {"color": 0x918e85, "opacity": 1.0, "transparent": False, "name": "Kamień"},
+            "metal":   {"color": 0xb0b0b0, "opacity": 1.0, "transparent": False, "name": "Metal"},
+            "plaster": {"color": 0xffffff, "opacity": 1.0, "transparent": False, "name": "Gips"}
         }
         return jsonify(materials)
 
@@ -98,18 +264,225 @@ def create_app() -> Flask:
         colour is provided as an integer for Three.js.
         """
         furniture = {
-            "chair":  {"w": 1, "d": 1, "h": 1.0, "color": 0x8b4513},
-            "table":  {"w": 2, "d": 1, "h": 1.0, "color": 0xc0a080},
-            "sofa":   {"w": 2, "d": 1, "h": 1.0, "color": 0x8b0000},
-            "bed":    {"w": 2, "d": 2, "h": 1.0, "color": 0x4682b4},
-            "kitchen":{"w": 3, "d": 1, "h": 1.2, "color": 0xcccccc}
+            # Salon / Pokój dzienny
+            "chair":  {"w": 1, "d": 1, "h": 1.0, "color": 0x8b4513, "category": "salon", "name": "Krzesło"},
+            "table":  {"w": 2, "d": 1, "h": 1.0, "color": 0xc0a080, "category": "salon", "name": "Stół"},
+            "sofa":   {"w": 2, "d": 1, "h": 1.0, "color": 0x8b0000, "category": "salon", "name": "Sofa"},
+            "armchair": {"w": 1, "d": 1, "h": 1.0, "color": 0x556b2f, "category": "salon", "name": "Fotel"},
+            "tv_stand": {"w": 2, "d": 1, "h": 0.5, "color": 0x4a4a4a, "category": "salon", "name": "Szafka RTV"},
+            "bookshelf": {"w": 1, "d": 1, "h": 2.0, "color": 0x8b4513, "category": "salon", "name": "Regał"},
+            
+            # Sypialnia
+            "bed":    {"w": 2, "d": 2, "h": 1.0, "color": 0x4682b4, "category": "bedroom", "name": "Łóżko"},
+            "wardrobe": {"w": 2, "d": 1, "h": 2.2, "color": 0x8b7355, "category": "bedroom", "name": "Szafa"},
+            "nightstand": {"w": 1, "d": 1, "h": 0.6, "color": 0x8b6914, "category": "bedroom", "name": "Szafka nocna"},
+            "dresser": {"w": 2, "d": 1, "h": 1.2, "color": 0x8b7355, "category": "bedroom", "name": "Komoda"},
+            
+            # Kuchnia
+            "kitchen": {"w": 3, "d": 1, "h": 1.2, "color": 0xcccccc, "category": "kitchen", "name": "Blat kuchenny"},
+            "kitchen_island": {"w": 2, "d": 1, "h": 1.0, "color": 0xeeeeee, "category": "kitchen", "name": "Wyspa"},
+            "fridge": {"w": 1, "d": 1, "h": 2.0, "color": 0xf0f0f0, "category": "kitchen", "name": "Lodówka"},
+            "stove": {"w": 1, "d": 1, "h": 1.0, "color": 0x3a3a3a, "category": "kitchen", "name": "Kuchenka"},
+            "dishwasher": {"w": 1, "d": 1, "h": 1.0, "color": 0xd3d3d3, "category": "kitchen", "name": "Zmywarka"},
+            
+            # Łazienka
+            "toilet": {"w": 1, "d": 1, "h": 0.8, "color": 0xffffff, "category": "bathroom", "name": "Toaleta"},
+            "bathtub": {"w": 2, "d": 1, "h": 0.6, "color": 0xffffff, "category": "bathroom", "name": "Wanna"},
+            "shower": {"w": 1, "d": 1, "h": 2.2, "color": 0x99ccee, "category": "bathroom", "name": "Prysznic"},
+            "sink": {"w": 1, "d": 1, "h": 1.0, "color": 0xffffff, "category": "bathroom", "name": "Umywalka"},
+            "washing_machine": {"w": 1, "d": 1, "h": 1.0, "color": 0xf5f5f5, "category": "bathroom", "name": "Pralka"},
+            
+            # Biuro
+            "desk": {"w": 2, "d": 1, "h": 1.0, "color": 0x8b7355, "category": "office", "name": "Biurko"},
+            "office_chair": {"w": 1, "d": 1, "h": 1.2, "color": 0x2f4f4f, "category": "office", "name": "Krzesło biurowe"},
+            "filing_cabinet": {"w": 1, "d": 1, "h": 1.5, "color": 0x696969, "category": "office", "name": "Szafka na dokumenty"}
         }
         return jsonify(furniture)
 
     @app.route("/api/roof_types", methods=["GET"])
     def api_roof_types():
         """Return a list of supported roof types for the client UI."""
-        return jsonify(["none", "flat", "gable", "hip"])
+        return jsonify([
+            {"value": "none", "name": "Brak"},
+            {"value": "flat", "name": "Płaski"},
+            {"value": "gable", "name": "Dwuspadowy"},
+            {"value": "hip", "name": "Czterospadowy"},
+            {"value": "shed", "name": "Jednospadowy"},
+            {"value": "mansard", "name": "Mansardowy"}
+        ])
+
+    @app.route("/api/prefabs", methods=["GET"])
+    def api_prefabs():
+        """Return a catalogue of prefabricated room templates."""
+        prefabs = {
+            "garage_2x1": {
+                "name": "Garaż 2×1",
+                "width": 2,
+                "height": 1,
+                "walls": [
+                    {"x": 0, "y": 0, "orientation": "h"},
+                    {"x": 0, "y": 1, "orientation": "h"},
+                    {"x": 0, "y": 0, "orientation": "v"},
+                    {"x": 2, "y": 0, "orientation": "v"},
+                    {"x": 1, "y": 0, "orientation": "v"}
+                ]
+            },
+            "room_2x2": {
+                "name": "Pokój 2×2",
+                "width": 2,
+                "height": 2,
+                "walls": [
+                    {"x": 0, "y": 0, "orientation": "h"},
+                    {"x": 0, "y": 2, "orientation": "h"},
+                    {"x": 0, "y": 0, "orientation": "v"},
+                    {"x": 2, "y": 0, "orientation": "v"},
+                    {"x": 1, "y": 0, "orientation": "h"},
+                    {"x": 1, "y": 2, "orientation": "h"},
+                    {"x": 0, "y": 1, "orientation": "v"},
+                    {"x": 2, "y": 1, "orientation": "v"}
+                ]
+            },
+            "bathroom_2x2": {
+                "name": "Łazienka 2×2",
+                "width": 2,
+                "height": 2,
+                "walls": [
+                    {"x": 0, "y": 0, "orientation": "h"},
+                    {"x": 0, "y": 2, "orientation": "h"},
+                    {"x": 0, "y": 0, "orientation": "v"},
+                    {"x": 2, "y": 0, "orientation": "v"},
+                    {"x": 1, "y": 0, "orientation": "h"},
+                    {"x": 1, "y": 2, "orientation": "h"},
+                    {"x": 0, "y": 1, "orientation": "v"},
+                    {"x": 2, "y": 1, "orientation": "v"}
+                ],
+                "furniture": [
+                    {"type": "toilet", "x": 0, "y": 0},
+                    {"type": "sink", "x": 1, "y": 0},
+                    {"type": "shower", "x": 0, "y": 1}
+                ]
+            },
+            "kitchen_3x2": {
+                "name": "Kuchnia 3×2",
+                "width": 3,
+                "height": 2,
+                "walls": [
+                    {"x": 0, "y": 0, "orientation": "h"},
+                    {"x": 0, "y": 2, "orientation": "h"},
+                    {"x": 0, "y": 0, "orientation": "v"},
+                    {"x": 3, "y": 0, "orientation": "v"}
+                ],
+                "furniture": [
+                    {"type": "kitchen", "x": 0, "y": 0},
+                    {"type": "fridge", "x": 2, "y": 0},
+                    {"type": "stove", "x": 1, "y": 0}
+                ]
+            },
+            "bedroom_3x3": {
+                "name": "Sypialnia 3×3",
+                "width": 3,
+                "height": 3,
+                "walls": [
+                    {"x": 0, "y": 0, "orientation": "h"},
+                    {"x": 0, "y": 3, "orientation": "h"},
+                    {"x": 0, "y": 0, "orientation": "v"},
+                    {"x": 3, "y": 0, "orientation": "v"}
+                ],
+                "furniture": [
+                    {"type": "bed", "x": 1, "y": 1},
+                    {"type": "wardrobe", "x": 0, "y": 0},
+                    {"type": "nightstand", "x": 0, "y": 1},
+                    {"type": "nightstand", "x": 2, "y": 1}
+                ]
+            },
+            "living_room_4x4": {
+                "name": "Salon 4×4",
+                "width": 4,
+                "height": 4,
+                "walls": [
+                    {"x": 0, "y": 0, "orientation": "h"},
+                    {"x": 0, "y": 4, "orientation": "h"},
+                    {"x": 0, "y": 0, "orientation": "v"},
+                    {"x": 4, "y": 0, "orientation": "v"}
+                ],
+                "furniture": [
+                    {"type": "sofa", "x": 1, "y": 2},
+                    {"type": "armchair", "x": 0, "y": 2},
+                    {"type": "armchair", "x": 3, "y": 2},
+                    {"type": "tv_stand", "x": 1, "y": 0},
+                    {"type": "table", "x": 1, "y": 1},
+                    {"type": "bookshelf", "x": 0, "y": 0}
+                ]
+            }
+        }
+        return jsonify(prefabs)
+
+    @app.route("/api/cost_estimate", methods=["POST"])
+    def cost_estimate():
+        """Calculate rough cost estimate for the house project."""
+        try:
+            data = request.get_json(force=True)
+            floors = data.get('floors', [])
+            grid = data.get('gridState', {})
+            cell_size = float(grid.get('cellSize', 2.8))
+            
+            costs = {
+                'walls': 0,
+                'floors': 0,
+                'roof': 0,
+                'windows_doors': 0,
+                'furniture': 0,
+                'total': 0
+            }
+            
+            # Koszt ścian (150 zł/m²)
+            wall_area = 0
+            for floor in floors:
+                for wall in floor.get('walls', []):
+                    height = float(wall.get('height', 3.0))
+                    if wall.get('orientation') == 'h':
+                        length = cell_size
+                    else:
+                        length = cell_size
+                    wall_area += length * height
+            costs['walls'] = wall_area * 150
+            
+            # Koszt podłóg (200 zł/m²)
+            floor_area = data.get('totalArea', 0)
+            costs['floors'] = floor_area * 200 * len(floors)
+            
+            # Koszt dachu (250 zł/m²)
+            roof_type = data.get('roofType', 'flat')
+            if roof_type != 'none':
+                costs['roof'] = floor_area * 250
+            
+            # Koszt okien i drzwi (przybliżony)
+            window_door_count = 0
+            for floor in floors:
+                for wall in floor.get('walls', []):
+                    if wall.get('hasWindow', False):
+                        window_door_count += 1
+                    if wall.get('hasDoor', False):
+                        window_door_count += 1
+            costs['windows_doors'] = window_door_count * 1500
+            
+            # Koszt mebli (przybliżony)
+            furniture_count = 0
+            for floor in floors:
+                furniture_count += len(floor.get('furniture', []))
+            costs['furniture'] = furniture_count * 800
+            
+            costs['total'] = sum(v for k, v in costs.items() if k != 'total')
+            
+            return jsonify({
+                'success': True,
+                'costs': costs,
+                'currency': 'PLN',
+                'disclaimer': 'To są przybliżone koszty. Dokładny kosztorys wymaga konsultacji ze specjalistą.'
+            })
+            
+        except Exception as e:
+            return jsonify({'success': False, 'error': str(e)}), 500
 
     @app.route("/api/export_obj", methods=["POST"])
     def export_obj():
@@ -193,7 +566,8 @@ def create_app() -> Flask:
         buf.write(obj_text.encode('utf-8'))
         buf.seek(0)
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-        filename = f"house_model_{timestamp}.obj"
+        project_name = plan.get('metadata', {}).get('projectName', 'house_model')
+        filename = f"{project_name}_{timestamp}.obj"
         return (buf.getvalue(), 200, {
             "Content-Type": "text/plain",
             "Content-Disposition": f"attachment; filename={filename}"
@@ -262,10 +636,24 @@ def create_app() -> Flask:
                         area_m2 = len(room_cells) * cell_size * cell_size
                         rooms.append({
                             "cells": room_cells,
-                            "area": area_m2
+                            "area": area_m2,
+                            "roomId": f"room_{len(rooms)}",
+                            "cellCount": len(room_cells)
                         })
             floor_rooms.append(rooms)
-        return jsonify(floor_rooms)
+        
+        # Oblicz statystyki
+        total_rooms = sum(len(rooms) for rooms in floor_rooms)
+        total_area = sum(room['area'] for rooms in floor_rooms for room in rooms)
+        
+        return jsonify({
+            "floors": floor_rooms,
+            "statistics": {
+                "totalRooms": total_rooms,
+                "totalArea": total_area,
+                "averageRoomSize": total_area / total_rooms if total_rooms > 0 else 0
+            }
+        })
 
     return app
 
@@ -273,4 +661,5 @@ def create_app() -> Flask:
 if __name__ == "__main__":
     # Only run the development server when executed directly.  In production
     # deployments (e.g. gunicorn) the create_app factory should be used.
-    create_app().run(debug=True)
+    app = create_app()
+    app.run(debug=True, port=5000)

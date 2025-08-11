@@ -1,138 +1,561 @@
-/* Basic reset */
-html, body {
-  margin: 0;
-  padding: 0;
-  height: 100%;
-  font-family: Arial, sans-serif;
+/* Modern House Planner Styles */
+
+:root {
+    --primary-color: #2563eb;
+    --primary-dark: #1d4ed8;
+    --primary-light: #60a5fa;
+    --secondary-color: #10b981;
+    --danger-color: #ef4444;
+    --warning-color: #f59e0b;
+    --dark-bg: #1f2937;
+    --light-bg: #f3f4f6;
+    --border-color: #d1d5db;
+    --text-primary: #111827;
+    --text-secondary: #6b7280;
+    --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+    --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1);
+    --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1);
+    --transition: all 0.3s ease;
 }
 
-/* Main container splits the layout into three panes */
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: var(--text-primary);
+    overflow: hidden;
+}
+
+/* App Container */
 .app-container {
-  display: flex;
-  flex-direction: row;
-  width: 100vw;
-  height: 100vh;
-  overflow: hidden;
+    display: flex;
+    height: 100vh;
+    background: white;
+    position: relative;
 }
 
-/* Toolbar styling */
+/* Toolbar Styles */
 .toolbar {
-  width: 250px;
-  background-color: #f8f8f8;
-  border-right: 1px solid #ddd;
-  box-sizing: border-box;
-  padding: 10px;
-  overflow-y: auto;
-}
-
-.toolbar .section {
-  margin-bottom: 20px;
-  padding-bottom: 10px;
-  border-bottom: 1px solid #eee;
-}
-
-.toolbar button {
-  display: block;
-  width: 100%;
-  margin-top: 4px;
-  padding: 6px 8px;
-  background-color: #4285f4;
-  color: #fff;
-  border: none;
-  border-radius: 4px;
-  cursor: pointer;
-  font-size: 14px;
-}
-
-.toolbar button:hover {
-  background-color: #3367d6;
-}
-
-.toolbar input[type="number"],
-.toolbar select {
-  width: 100%;
-  padding: 4px;
-  margin-top: 4px;
-  box-sizing: border-box;
+    width: 320px;
+    background: var(--dark-bg);
+    color: white;
+    padding: 20px;
+    overflow-y: auto;
+    box-shadow: var(--shadow-lg);
+    z-index: 10;
 }
 
 .toolbar h4 {
-  margin: 8px 0 4px;
-  font-size: 16px;
-  color: #333;
+    color: white;
+    font-size: 14px;
+    font-weight: 600;
+    margin-bottom: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    border-bottom: 2px solid var(--primary-color);
+    padding-bottom: 8px;
 }
 
-/* Display for detected rooms.  The list of rooms appears under the
-   'Wykryj pomieszczenia' button. */
-.rooms-info {
-  margin-top: 6px;
-  font-size: 12px;
-  color: #333;
+.section {
+    background: rgba(255, 255, 255, 0.05);
+    border-radius: 8px;
+    padding: 15px;
+    margin-bottom: 20px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
 }
 
-/* 2D editor pane – allocate less space so the 3D view is larger */
+.section:hover {
+    background: rgba(255, 255, 255, 0.08);
+    transition: var(--transition);
+}
+
+/* Button Styles */
+button {
+    background: var(--primary-color);
+    color: white;
+    border: none;
+    padding: 10px 16px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: 500;
+    transition: var(--transition);
+    margin: 4px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 100px;
+}
+
+button:hover {
+    background: var(--primary-dark);
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-md);
+}
+
+button:active {
+    transform: translateY(0);
+}
+
+button#btn-delete {
+    background: var(--danger-color);
+}
+
+button#btn-delete:hover {
+    background: #dc2626;
+}
+
+button#btn-export, button#btn-export-pdf, button#btn-export-obj {
+    background: var(--secondary-color);
+}
+
+button#btn-export:hover, button#btn-export-pdf:hover, button#btn-export-obj:hover {
+    background: #059669;
+}
+
+/* Input Styles */
+input[type="number"],
+input[type="color"],
+select {
+    width: 100%;
+    padding: 8px 12px;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.1);
+    color: white;
+    font-size: 14px;
+    margin-top: 5px;
+    transition: var(--transition);
+}
+
+input[type="number"]:focus,
+select:focus {
+    outline: none;
+    border-color: var(--primary-light);
+    background: rgba(255, 255, 255, 0.15);
+    box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.2);
+}
+
+label {
+    display: block;
+    font-size: 13px;
+    font-weight: 500;
+    margin-bottom: 5px;
+    color: #e5e7eb;
+}
+
+/* Checkbox Styles */
+input[type="checkbox"] {
+    width: 18px;
+    height: 18px;
+    margin-right: 8px;
+    cursor: pointer;
+    accent-color: var(--primary-color);
+}
+
+/* Editor Container */
 .editor-container {
-  width: 35%;
-  min-width: 250px;
-  position: relative;
-  background-color: #ffffff;
+    flex: 1;
+    background: var(--light-bg);
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
 }
 
-.editor-container canvas {
-  width: 100%;
-  height: 100%;
-  display: block;
-  cursor: crosshair;
+#gridCanvas {
+    background: white;
+    border-radius: 12px;
+    box-shadow: var(--shadow-lg);
+    cursor: crosshair;
+    max-width: 100%;
+    max-height: 100%;
 }
 
-/* 3D view pane – take up the remaining horizontal space */
+#gridCanvas.edit-mode {
+    cursor: move;
+}
+
+/* 3D View Container */
 .view3d-container {
-  flex: 1;
-  background-color: #eaeaea;
-  position: relative;
+    width: 500px;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    position: relative;
+    box-shadow: var(--shadow-lg);
 }
 
-/* Properties panel for editing selected wall */
+.view3d-container canvas {
+    width: 100% !important;
+    height: 100% !important;
+}
+
+/* Property Panel */
 .property-panel {
-  display: none;
-  border: 1px solid #ddd;
-  padding: 10px;
-  background-color: #fff;
-  box-shadow: 0 0 4px rgba(0,0,0,0.1);
+    display: none;
+    background: rgba(31, 41, 55, 0.95);
+    backdrop-filter: blur(10px);
+    border-radius: 8px;
+    padding: 20px;
+    margin-top: 20px;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    animation: slideIn 0.3s ease;
 }
 
-.property-panel label {
-  display: block;
-  margin-bottom: 8px;
-  font-size: 14px;
+.property-panel.active {
+    display: block;
 }
 
-.property-panel input[type="number"] {
-  width: 100%;
-  padding: 4px;
-  margin-top: 2px;
-  box-sizing: border-box;
+@keyframes slideIn {
+    from {
+        opacity: 0;
+        transform: translateY(-10px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
 }
 
-.property-panel input[type="color"] {
-  width: 100%;
-  height: 32px;
-  padding: 0;
-  border: none;
-  margin-top: 2px;
-  box-sizing: border-box;
+/* Rooms Info */
+.rooms-info {
+    background: rgba(255, 255, 255, 0.05);
+    border-radius: 6px;
+    padding: 10px;
+    margin-top: 10px;
+    max-height: 200px;
+    overflow-y: auto;
 }
 
-.property-panel button {
-  margin-top: 8px;
-  background-color: #28a745;
-  color: #fff;
-  border: none;
-  border-radius: 4px;
-  padding: 6px;
-  cursor: pointer;
+.room-item {
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: 4px;
+    padding: 8px;
+    margin-bottom: 8px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    transition: var(--transition);
 }
 
-.property-panel button:hover {
-  background-color: #218838;
+.room-item:hover {
+    background: rgba(255, 255, 255, 0.15);
+    transform: translateX(5px);
+}
+
+.room-item .room-name {
+    font-weight: 500;
+    color: var(--primary-light);
+}
+
+.room-item .room-area {
+    font-size: 13px;
+    color: #9ca3af;
+}
+
+/* Furniture Buttons */
+#furniture-buttons {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+}
+
+.furniture-btn {
+    padding: 8px;
+    font-size: 12px;
+    min-width: auto;
+    background: rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.furniture-btn:hover {
+    background: var(--primary-color);
+    border-color: var(--primary-color);
+}
+
+.furniture-btn.active {
+    background: var(--primary-light);
+    border-color: var(--primary-light);
+}
+
+/* Category Headers */
+.furniture-category {
+    grid-column: span 2;
+    text-align: center;
+    font-size: 11px;
+    text-transform: uppercase;
+    color: #9ca3af;
+    margin-top: 10px;
+    margin-bottom: 5px;
+    letter-spacing: 1px;
+}
+
+/* Modal Styles */
+.modal {
+    display: none;
+    position: fixed;
+    z-index: 1000;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.5);
+    backdrop-filter: blur(5px);
+    animation: fadeIn 0.3s ease;
+}
+
+.modal.active {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+@keyframes fadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+.modal-content {
+    background: white;
+    border-radius: 12px;
+    padding: 30px;
+    max-width: 600px;
+    max-height: 80vh;
+    overflow-y: auto;
+    box-shadow: var(--shadow-lg);
+    animation: slideUp 0.3s ease;
+}
+
+@keyframes slideUp {
+    from {
+        opacity: 0;
+        transform: translateY(50px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+}
+
+.modal-header h2 {
+    color: var(--text-primary);
+    font-size: 24px;
+}
+
+.modal-close {
+    background: transparent;
+    color: var(--text-secondary);
+    font-size: 24px;
+    cursor: pointer;
+    border: none;
+    padding: 0;
+    min-width: auto;
+    width: 30px;
+    height: 30px;
+}
+
+.modal-close:hover {
+    color: var(--danger-color);
+    background: transparent;
+    transform: rotate(90deg);
+}
+
+/* Project List */
+.project-list {
+    list-style: none;
+}
+
+.project-item {
+    background: var(--light-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    padding: 15px;
+    margin-bottom: 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    transition: var(--transition);
+}
+
+.project-item:hover {
+    background: white;
+    box-shadow: var(--shadow-md);
+    transform: translateX(5px);
+}
+
+.project-info {
+    flex: 1;
+}
+
+.project-name {
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--text-primary);
+    margin-bottom: 5px;
+}
+
+.project-meta {
+    font-size: 12px;
+    color: var(--text-secondary);
+}
+
+.project-actions {
+    display: flex;
+    gap: 8px;
+}
+
+.project-actions button {
+    padding: 6px 12px;
+    font-size: 12px;
+    min-width: auto;
+}
+
+/* Tooltips */
+.tooltip {
+    position: relative;
+}
+
+.tooltip::after {
+    content: attr(data-tooltip);
+    position: absolute;
+    bottom: 100%;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(0, 0, 0, 0.9);
+    color: white;
+    padding: 6px 12px;
+    border-radius: 4px;
+    font-size: 12px;
+    white-space: nowrap;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.3s;
+    margin-bottom: 5px;
+}
+
+.tooltip:hover::after {
+    opacity: 1;
+}
+
+/* Loading Spinner */
+.spinner {
+    border: 3px solid var(--light-bg);
+    border-top: 3px solid var(--primary-color);
+    border-radius: 50%;
+    width: 40px;
+    height: 40px;
+    animation: spin 1s linear infinite;
+    margin: 20px auto;
+}
+
+@keyframes spin {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+}
+
+/* Notification */
+.notification {
+    position: fixed;
+    top: 20px;
+    right: 20px;
+    background: white;
+    border-radius: 8px;
+    padding: 15px 20px;
+    box-shadow: var(--shadow-lg);
+    display: none;
+    animation: slideInRight 0.3s ease;
+    z-index: 2000;
+    min-width: 300px;
+}
+
+.notification.show {
+    display: block;
+}
+
+@keyframes slideInRight {
+    from {
+        opacity: 0;
+        transform: translateX(100%);
+    }
+    to {
+        opacity: 1;
+        transform: translateX(0);
+    }
+}
+
+.notification.success {
+    border-left: 4px solid var(--secondary-color);
+}
+
+.notification.error {
+    border-left: 4px solid var(--danger-color);
+}
+
+.notification.warning {
+    border-left: 4px solid var(--warning-color);
+}
+
+/* Responsive Design */
+@media (max-width: 1200px) {
+    .view3d-container {
+        width: 400px;
+    }
+}
+
+@media (max-width: 992px) {
+    .toolbar {
+        width: 280px;
+    }
+    
+    .view3d-container {
+        width: 350px;
+    }
+}
+
+@media (max-width: 768px) {
+    .app-container {
+        flex-direction: column;
+    }
+    
+    .toolbar {
+        width: 100%;
+        height: auto;
+        max-height: 40vh;
+    }
+    
+    .editor-container {
+        flex: 1;
+    }
+    
+    .view3d-container {
+        width: 100%;
+        height: 300px;
+    }
+}
+
+/* Print Styles */
+@media print {
+    .toolbar {
+        display: none;
+    }
+    
+    .editor-container {
+        width: 100%;
+    }
+    
+    .view3d-container {
+        page-break-before: always;
+    }
 }
